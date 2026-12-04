@@ -1,5 +1,6 @@
 import requests
 import getpass
+import sys
 import time
 import base64
 import os
@@ -62,7 +63,7 @@ COLORS = {
     "home": "\x1b[H",
 }
 
-USE_COLOR = __import__("sys").stdout.isatty() and os.environ.get("NO_COLOR") is None
+USE_COLOR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
 
 
 def c(code, text):
