@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+neon/__pycache__/
+neon/*.pyc
+neon/emails.txt
+neon/credit.txt
