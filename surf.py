@@ -18,6 +18,7 @@ import time
 import base64
 import os
 import shutil
+import re
 from pathlib import Path
 from threading import Lock
 
@@ -43,6 +44,7 @@ READ_TIMEOUT = 30             # seconds
 MAX_RETRIES = 3               # retry failed HTTP calls
 UI_REFRESH = 0.5              # seconds between dashboard redraws
 
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 # ---------------------------------------------------------------------------
 # Terminal / UI helpers (works on Termux & regular terminals)
@@ -66,9 +68,6 @@ COLORS = {
     "magenta": "\x1b[35m",
     "cyan": "\x1b[36m",
     "white": "\x1b[37m",
-    "bg_red": "\x1b[41m",
-    "bg_green": "\x1b[42m",
-    "bg_yellow": "\x1b[43m",
     "hide_cursor": "\x1b[?25l",
     "show_cursor": "\x1b[?25h",
     "clear": "\x1b[2J",
@@ -84,12 +83,19 @@ def c(code, text):
     return COLORS[code] + text + COLORS["reset"]
 
 
+def visible_len(text):
+    """Length of text excluding ANSI escape codes."""
+    return len(ANSI_RE.sub("", str(text)))
+
+
 def fit(text, width):
-    """Truncate/pad text to exact width (no ANSI inside)."""
+    """Truncate/pad text to exact visible width."""
     text = str(text)
-    if len(text) > width:
+    vlen = visible_len(text)
+    if vlen > width:
+        # Cut at visible width, keep ANSI intact up to the cut point
         return text[:width - 1] + "…"
-    return text + " " * (width - len(text))
+    return text + " " * (width - vlen)
 
 
 # ---------------------------------------------------------------------------
@@ -97,7 +103,7 @@ def fit(text, width):
 # ---------------------------------------------------------------------------
 class Stats:
     def __init__(self, ids):
-        self.ids = ids                      # list of (alias, aid)
+        self.ids = ids
         self.id_data = {i: {"watched": 0, "verified": 0, "failed": 0, "last": "—", "status": "idle"}
                         for i in range(len(ids))}
         self.total_ads = 0
@@ -112,12 +118,12 @@ class Stats:
         self.current_ad_remaining = 0
         self.current_ad_start = 0
         self.current_index = 0
-        self.logs = []                      # list of (kind, text)
+        self.logs = []
         self.lock = Lock()
 
     def log(self, kind, text):
         with self.lock:
-            self.logs.append((kind, text))
+            self.logs.append((kind, str(text)))
             if len(self.logs) > 60:
                 self.logs = self.logs[-60:]
 
@@ -162,7 +168,6 @@ def make_session() -> requests.Session:
 
 # ---------------------------------------------------------------------------
 # AES decryption (matches AES256.kt in the original APK)
-# AES/CBC/PKCS5Padding, key = 32 chars, IV = first 16 chars of key, Base64 input
 # ---------------------------------------------------------------------------
 def aes_decrypt(b64_token: str) -> str:
     raw = base64.b64decode(b64_token)
@@ -175,9 +180,6 @@ def aes_decrypt(b64_token: str) -> str:
 # ID file parsing
 # ---------------------------------------------------------------------------
 def read_ids(path: str):
-    """Read Alias,ID from a text file (one per line).
-    Lines starting with # are treated as comments and skipped.
-    """
     ids = []
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
@@ -186,16 +188,15 @@ def read_ids(path: str):
                 continue
             parts = [p.strip() for p in line.split(",")]
             alias = parts[0]
-            aid = parts[-1]  # last field is the ID
+            aid = parts[-1]
             ids.append((alias, aid))
     return ids
 
 
 # ---------------------------------------------------------------------------
-# API steps (mirror the original app exactly)
+# API steps
 # ---------------------------------------------------------------------------
 def login(session: requests.Session, aid: str, stats: Stats) -> bool:
-    """GET login/<id> -> body "200" means valid. Original sends NO User-Agent here."""
     try:
         r = session.get(BASE + f"login/{aid}", headers={"User-Agent": ""},
                         timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
@@ -208,7 +209,6 @@ def login(session: requests.Session, aid: str, stats: Stats) -> bool:
 
 
 def warmup_session(session: requests.Session, stats: Stats) -> None:
-    """Optional warmup: hit the base URL to establish cookies/session."""
     try:
         r = session.get(BASE, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
         stats.log("info", f"[warmup] status={r.status_code} cookies={len(session.cookies)}")
@@ -217,7 +217,6 @@ def warmup_session(session: requests.Session, stats: Stats) -> None:
 
 
 def get_ad(session: requests.Session, aid: str, stats: Stats):
-    """GET get/<id> -> JSON {"Id":int,"Duration":int}. Empty/non-JSON = no ads."""
     cookie_str = "; ".join(f"{c.name}={c.value}" for c in session.cookies)
     stats.log("debug", f"[get] cookies={cookie_str[:80]}")
     try:
@@ -238,7 +237,6 @@ def get_ad(session: requests.Session, aid: str, stats: Stats):
 
 
 def show_ad(session: requests.Session, ad_id: int, stats: Stats):
-    """WebView loads out/<adId> with header Cookie: built from session cookie store."""
     cookies = "; ".join(f"{c.name}={c.value}" for c in session.cookies)
     headers = {
         "User-Agent": UA,
@@ -254,8 +252,7 @@ def show_ad(session: requests.Session, ad_id: int, stats: Stats):
 
 
 def report_and_verify(session: requests.Session, ad_id: int, duration: int, stats: Stats) -> bool:
-    """After Duration seconds: iwatched2 -> decrypt -> check."""
-    time.sleep(duration)  # original uses CountDownTimer for Duration seconds
+    time.sleep(duration)
     try:
         r = session.get(BASE + f"iwatched2/{ad_id}", headers={"User-Agent": UA},
                         timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
@@ -298,7 +295,6 @@ def render_dashboard(stats: Stats, ids):
     alias, aid = ids[idx]
     id_info = stats.id_data[idx]
 
-    # Current ad timer
     timer_text = "—"
     if stats.current_ad_remaining > 0 and stats.current_ad_start > 0:
         elapsed = int(now - stats.current_ad_start)
@@ -352,7 +348,7 @@ def render_dashboard(stats: Stats, ids):
 
     # ── Footer ──
     lines.append(c("bold", c("cyan", "╚═══════════════════════╝")))
-    lines.append(c("white", "Press Ctrl+C to stop  |  ids.txt: " + c("yellow", "loaded")))
+    lines.append(c("white", "Press Ctrl+C to stop  |  ids.txt: loaded"))
 
     return "\n".join(lines)
 
@@ -374,21 +370,21 @@ def main(ids_file: str = "ids.txt"):
 
     try:
         while True:
-            alias, aid = ids[idx := stats.current_index]
-            print(f"\n=== ID [{idx + 1}/{len(ids)}] {alias} ({aid}) ===")
+            idx = stats.current_index
+            alias, aid = ids[idx]
 
-            # Fresh session per ID so cookies/sessions never mix (matches clearSessions())
+            # Fresh session per ID so cookies/sessions never mix
             session = make_session()
 
             # Warm up session with a base request (may set cookies)
             warmup_session(session, stats)
 
             if not login(session, aid, stats):
-                print("Login failed — skipping ID")
-                stats.current_index = (stats.current_index + 1) % len(ids)
+                stats.log("warn", f"Login failed — skipping ID {aid[:8]}…")
                 stats.total_no_ads += 1
+                stats.current_index = (stats.current_index + 1) % len(ids)
                 if stats.total_no_ads % len(ids) == 0:
-                    print(f"All IDs idle — waiting {ALL_IDLE_WAIT_SECONDS}s, then rotating again")
+                    stats.log("warn", f"All IDs idle — waiting {ALL_IDLE_WAIT_SECONDS}s, then rotating again")
                     time.sleep(ALL_IDLE_WAIT_SECONDS)
                 continue
 
@@ -403,10 +399,9 @@ def main(ids_file: str = "ids.txt"):
                 ad = get_ad(session, aid, stats)
                 if ad is None:
                     no_ads += 1
-                    print(f"No ads ({no_ads}/{NO_ADS_BEFORE_SWITCH}) — waiting {NO_ADS_WAIT_SECONDS}s")
                     stats.log("warn", f"No ads ({no_ads}/{NO_ADS_BEFORE_SWITCH}) for {aid[:8]}…")
                     if no_ads >= NO_ADS_BEFORE_SWITCH:
-                        print("Switching to next ID")
+                        stats.log("warn", f"Switching to next ID after {aid[:8]}…")
                         stats.rotations += 1
                         break
                     time.sleep(NO_ADS_WAIT_SECONDS)
@@ -419,7 +414,6 @@ def main(ids_file: str = "ids.txt"):
                 stats.current_ad_remaining = duration
                 stats.current_ad_start = time.time()
 
-                print(f"Ad {ad_id} — watching {duration}s…")
                 stats.log("info", f"Ad {ad_id} — watching {duration}s")
 
                 show_ad(session, ad_id, stats)
@@ -435,13 +429,11 @@ def main(ids_file: str = "ids.txt"):
                     stats.id_data[idx]["verified"] += 1
                     stats.id_data[idx]["status"] = "ok"
                     stats.total_verified += 1
-                    print(f"View verified: OK")
                     stats.log("ok", f"View verified OK (ad {ad_id})")
                 else:
                     stats.id_data[idx]["failed"] += 1
                     stats.id_data[idx]["status"] = "failed"
                     stats.total_failed += 1
-                    print(f"View verified: FAILED")
                     stats.log("fail", f"View verified FAILED (ad {ad_id})")
 
                 stats.current_ad_remaining = 0
