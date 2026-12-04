@@ -23,6 +23,7 @@ import os
 import shutil
 import re
 import threading
+from threading import Lock
 import random
 from pathlib import Path
 
