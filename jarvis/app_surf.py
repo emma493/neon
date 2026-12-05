@@ -441,7 +441,7 @@ def render_dashboard(stats: GlobalStats, ids):
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-def main(ids_file: str = "ids.txt"):
+def main(ids_file: str = "INFO.txt"):
     ids = read_ids(ids_file)
     if not ids:
         print("No IDs found in", ids_file)
