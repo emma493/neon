@@ -78,9 +78,9 @@ def get_prompts():
 
 
 def init_output_files():
-    with open(INFO_FILE, "w", encoding="utf-8"):
+    with open(INFO_FILE, "a", encoding="utf-8"):
         pass
-    with open(EMAILS_FILE, "w", encoding="utf-8"):
+    with open(EMAILS_FILE, "a", encoding="utf-8"):
         pass
 
 
