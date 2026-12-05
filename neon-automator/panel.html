@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neon Automator</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13.5 2 5 13.2h5.2L9.4 22 19 9.8h-5.4z"/></svg>
+      </div>
+      <div>
+        <h1>Neon Automator</h1>
+        <p id="subtitle">Ready</p>
+      </div>
+    </div>
+    <span id="pill" class="pill idle">Idle</span>
+  </header>
+
+  <!-- Status -->
+  <section class="card hero">
+    <div class="hero-main">
+      <div class="big"><span id="count">0</span><small>accounts saved</small></div>
+      <div class="ctrls">
+        <button id="pauseBtn" class="icon-btn" title="Pause" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        </button>
+        <button id="resumeBtn" class="icon-btn" title="Resume" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+        </button>
+        <button id="stopBtn" class="icon-btn danger" title="Stop" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="bar" id="barWrap" hidden><div id="bar"></div></div>
+    <ol class="steps" id="steps" hidden>
+      <li data-step="REGISTER"><i></i>Register</li>
+      <li data-step="LOGIN"><i></i>Sign in</li>
+      <li data-step="GET_ID"><i></i>Get ID</li>
+      <li data-step="ADD_PTP"><i></i>Add PTP</li>
+      <li data-step="LOGOUT"><i></i>Sign out</li>
+    </ol>
+    <p id="message" class="message"></p>
+    <div id="errActions" class="row" hidden>
+      <button id="retryBtn" class="btn primary">Retry step</button>
+      <button id="skipBtn" class="btn">Skip account</button>
+    </div>
+  </section>
+
+  <nav class="seg" role="tablist">
+    <button class="on" data-pane="run" role="tab">Run</button>
+    <button data-pane="accounts" role="tab">Accounts</button>
+    <button data-pane="settings" role="tab">Settings</button>
+    <button data-pane="log" role="tab">Log</button>
+  </nav>
+
+  <!-- RUN -->
+  <section id="pane-run" class="card pane">
+    <div class="two">
+      <label>Next account number
+        <input id="nextId" type="number" min="1" step="1">
+      </label>
+      <label>How many accounts
+        <input id="batchCount" type="number" min="1" max="500" step="1">
+      </label>
+    </div>
+    <div class="preview">
+      <span class="muted">Next email</span>
+      <b id="emailPreview">-</b>
+    </div>
+    <button id="startBtn" class="btn primary big-btn">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+      <span id="startLabel">Create accounts</span>
+    </button>
+    <p class="hint">Runs in a neon.today tab (opened or reused automatically). Everything is handled by a background worker, so you can close this panel or switch tabs. Pause, Stop and Resume are in the card above.</p>
+  
+    <div id="batchCard" class="bres" hidden>
+      <div class="bres-head">
+        <b id="batchTitle">Bulk results</b>
+        <span id="batchSub" class="muted"></span>
+      </div>
+      <div class="bres-block">
+        <div class="bres-label">
+          <span>Emails</span>
+          <button id="copyEmails" class="copy-ic" type="button" title="Copy emails">
+            <svg class="i-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            <svg class="i-ok" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="m5 12 5 5 9-10"/></svg>
+          </button>
+        </div>
+        <textarea id="batchEmails" readonly spellcheck="false" rows="3"></textarea>
+      </div>
+      <div class="bres-block">
+        <div class="bres-label">
+          <span>INFO</span>
+          <button id="copyInfos" class="copy-ic" type="button" title="Copy INFO">
+            <svg class="i-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            <svg class="i-ok" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="m5 12 5 5 9-10"/></svg>
+          </button>
+        </div>
+        <textarea id="batchInfos" readonly spellcheck="false" rows="3"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACCOUNTS -->
+  <section id="pane-accounts" class="card results" hidden>
+    <div class="rhead">
+      <div class="search">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search" type="search" placeholder="Search accounts..." spellcheck="false">
+      </div>
+      <span id="shown" class="muted"></span>
+    </div>
+    <ul id="list" class="list"></ul>
+    <div id="empty" class="empty">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+      <p>No accounts yet.<br>Press <b>Create accounts</b> on the Run tab.</p>
+    </div>
+    <div class="actions">
+      <button id="copyBtn" class="btn primary">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+        <span id="copyLabel">Copy all info</span>
+      </button>
+      <div class="export">
+        <button class="btn" data-export="txt" title="Download as .txt">TXT</button>
+        <button class="btn" data-export="csv" title="Download as .csv">CSV</button>
+        <button class="btn" data-export="json" title="Download as .json">JSON</button>
+        <button id="importBtn" class="btn" title="Import a JSON export or lines like gerbon12, abc123">Import</button>
+        <button id="clearBtn" class="btn danger-ghost" title="Delete all saved accounts">Clear</button>
+      </div>
+    </div>
+    <input id="importFile" type="file" accept=".json,.txt,.csv,text/plain,application/json" hidden>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="pane-settings" class="card settings" hidden>
+    <div class="grid">
+      <label class="full">Account password
+        <span class="pw">
+          <input id="s-password" type="password" spellcheck="false" autocomplete="off">
+          <button id="pwToggle" type="button" class="btn ghost small">Show</button>
+        </span>
+      </label>
+      <label class="full">Email template <em>{n} = account number</em>
+        <input id="s-emailTemplate" type="text" spellcheck="false">
+      </label>
+      <label class="full">Saved info format <em>{n} = number, {id} = neon ID</em>
+        <input id="s-infoTemplate" type="text" spellcheck="false">
+      </label>
+      <label class="full">PTP URL
+        <input id="s-ptpUrl" type="text" spellcheck="false">
+      </label>
+      <label>Country option text
+        <input id="s-geoText" type="text" spellcheck="false">
+      </label>
+      <label>Device option text
+        <input id="s-deviceText" type="text" spellcheck="false">
+      </label>
+      <label>Country value (fallback)
+        <input id="s-geoValue" type="text" spellcheck="false">
+      </label>
+      <label>Device value (fallback)
+        <input id="s-deviceValue" type="text" spellcheck="false">
+      </label>
+      <label class="full">Captcha characters to try
+        <input id="s-captchaChars" type="text" spellcheck="false">
+      </label>
+      <label>Speed
+        <select id="s-speed">
+          <option value="fast">Fast</option>
+          <option value="normal">Normal</option>
+          <option value="slow">Slow (safer on a slow connection)</option>
+        </select>
+      </label>
+      <label>Step timeout (seconds)
+        <input id="s-stepTimeout" type="number" min="15" max="300">
+      </label>
+      <label>Max sign-up tries per account
+        <input id="s-maxRegisterAttempts" type="number" min="1" max="30">
+      </label>
+      <label>Pause between accounts (s)
+        <input id="s-betweenDelay" type="number" min="0" max="120">
+      </label>
+      <label class="full">If the email is already registered
+        <select id="s-onEmailTaken">
+          <option value="next">Skip to the next number and keep going</option>
+          <option value="stop">Stop and ask me</option>
+        </select>
+      </label>
+      <label class="full">Copy separator
+        <select id="s-sep">
+          <option value="newline">New line</option>
+          <option value="comma">Comma</option>
+          <option value="space">Space</option>
+        </select>
+      </label>
+      <label class="check inline full">
+        <input type="checkbox" id="s-notify">
+        <span><b>Desktop notification</b><em>When a batch finishes or needs attention.</em></span>
+      </label>
+    </div>
+    <p id="settingsErr" class="error" hidden></p>
+    <div class="row pad">
+      <button id="resetSettings" class="btn danger-ghost">Reset to defaults</button>
+      <span class="muted" id="savedNote"></span>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="pane-log" class="card results" hidden>
+    <ul id="logList" class="loglist"></ul>
+    <div id="logEmpty" class="empty"><p>No activity yet.</p></div>
+    <div class="actions">
+      <button id="clearLogBtn" class="btn danger-ghost">Clear log</button>
+    </div>
+  </section>
+
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="panel.js"></script>
+</body>
+</html>

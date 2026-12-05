@@ -4,3 +4,6 @@ neon/__pycache__/
 neon/*.pyc
 neon/emails.txt
 neon/credit.txt
+INFO.txt
+Emails.txt
+py/__pycache__/
