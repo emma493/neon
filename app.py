@@ -8,7 +8,7 @@ Each ID runs in its own thread with its own session (cookies never mix).
 Dashboard shows live stats for every ID simultaneously.
 
 Usage:
-    python app.py          # reads ids.txt by default
+    python app.py          # reads INFO.txt by default
     python app.py myfile.txt  # reads a custom file
 
 Requires:
@@ -461,7 +461,7 @@ def render_dashboard(stats: GlobalStats, ids):
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-def main(ids_file: str = "ids.txt"):
+def main(ids_file: str = "INFO.txt"):
     ids = read_ids(ids_file)
     if not ids:
         print("No IDs found in", ids_file)
@@ -503,5 +503,5 @@ def main(ids_file: str = "ids.txt"):
 
 
 if __name__ == "__main__":
-    target = sys.argv[1] if len(sys.argv) > 1 else "ids.txt"
+    target = sys.argv[1] if len(sys.argv) > 1 else "INFO.txt"
     main(target)
